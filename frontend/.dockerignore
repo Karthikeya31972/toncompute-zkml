@@ -1,0 +1,11 @@
+node_modules
+.next
+.git
+.gitignore
+.env*
+.vercel
+Dockerfile
+.dockerignore
+*.tsbuildinfo
+npm-debug.log*
+.pnpm-debug.log*

@@ -1,0 +1,86 @@
+name: CI & VPS Auto-Deploy
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Test Tact contracts
+        working-directory: contracts
+        run: npm ci && npm test
+
+      - name: Test and typecheck backend
+        working-directory: backend
+        run: npm ci && npm test && npm run typecheck
+
+      - name: Typecheck and test Telegram bot
+        working-directory: telegram-bot
+        run: npm ci && npm run typecheck && npm test
+
+      - name: Install, typecheck, and build frontend
+        working-directory: frontend
+        run: |
+          npx --yes pnpm@10 install --frozen-lockfile
+          npx tsc --noEmit
+          npx next build
+
+      - name: Validate Docker Compose and infrastructure scripts
+        run: |
+          docker compose config -q
+          for script in infrastructure/*.sh; do
+            bash -n "$script"
+          done
+
+  deploy:
+    needs: verify
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    steps:
+      - name: Deploy to VPS over SSH
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_APP_DIR: ${{ secrets.VPS_APP_DIR }}
+        run: |
+          set -euo pipefail
+          if [ -z "${VPS_HOST}" ] || [ -z "${VPS_USER}" ] || [ -z "${VPS_SSH_KEY}" ]; then
+            echo "Skipping VPS deploy: VPS_HOST, VPS_USER, or VPS_SSH_KEY secret is not configured."
+            exit 0
+          fi
+
+          PORT="${VPS_PORT:-22}"
+          APP_DIR="${VPS_APP_DIR:-~/toncompute}"
+
+          mkdir -p "${HOME}/.ssh"
+          chmod 700 "${HOME}/.ssh"
+          KEY_FILE="$(mktemp)"
+          trap 'rm -f "${KEY_FILE}"' EXIT
+          printf '%s\n' "${VPS_SSH_KEY}" > "${KEY_FILE}"
+          chmod 600 "${KEY_FILE}"
+
+          ssh-keyscan -p "${PORT}" -H "${VPS_HOST}" >> "${HOME}/.ssh/known_hosts"
+
+          ssh -i "${KEY_FILE}" -p "${PORT}" "${VPS_USER}@${VPS_HOST}" bash -s -- "${APP_DIR}" <<'REMOTE_SCRIPT'
+            set -euo pipefail
+            TARGET_DIR="$1"
+            TARGET_DIR="${TARGET_DIR/#\~/$HOME}"
+            cd "${TARGET_DIR}"
+            git pull --ff-only origin main
+            chmod +x infrastructure/deploy-vps.sh
+            ./infrastructure/deploy-vps.sh
+          REMOTE_SCRIPT

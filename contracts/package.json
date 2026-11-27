@@ -1,0 +1,28 @@
+{
+  "name": "toncompute-contracts",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "tact --config tact.config.json",
+    "test": "npm run build && jest",
+    "deploy:check": "npm run build && tsx scripts/deployEscrow.ts --check",
+    "deploy:escrow": "npm run build && tsx scripts/deployEscrow.ts"
+  },
+  "dependencies": {
+    "@ton/core": "^0.63.1",
+    "@ton/crypto": "^3.3.0",
+    "@ton/ton": "^16.3.0",
+    "dotenv": "^18.0.10"
+  },
+  "devDependencies": {
+    "@tact-lang/compiler": "^1.6.13",
+    "@ton/sandbox": "^0.45.0",
+    "@ton/test-utils": "^0.12.0",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^24.19.4",
+    "jest": "^30.5.2",
+    "ts-jest": "^29.4.15",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
+  }
+}

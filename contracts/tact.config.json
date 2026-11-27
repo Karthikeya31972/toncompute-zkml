@@ -1,0 +1,13 @@
+{
+  "projects": [
+    {
+      "name": "SurgeEscrow",
+      "path": "./src/SurgeEscrow.tact",
+      "output": "./build/SurgeEscrow",
+      "mode": "full",
+      "options": {
+        "debug": false
+      }
+    }
+  ]
+}
